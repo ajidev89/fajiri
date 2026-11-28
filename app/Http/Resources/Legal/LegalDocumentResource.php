@@ -14,10 +14,12 @@ class LegalDocumentResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'type' => $this->type->value,
-            'type_label' => $this->type->label(),
             'title' => $this->title,
-            'content' => $this->content,
+            'slug' => $this->slug,
+            'content' => $this->whenHas('content'),
+            'is_published' => $this->is_published,
+            'sort_order' => $this->sort_order,
+            'published_at' => $this->published_at,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];
