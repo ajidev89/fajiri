@@ -45,7 +45,8 @@ use Illuminate\Support\Facades\Route;
 Route::post('/contact', [ContactController::class, 'submit']);
 Route::get('/faqs/types', [FaqController::class, 'types']);
 Route::get('/faqs', [FaqController::class, 'index']);
-Route::get('/legal/{type}', [LegalDocumentController::class, 'show']);
+Route::get('/legal', [LegalDocumentController::class, 'index']);
+Route::get('/legal/{slug}', [LegalDocumentController::class, 'show']);
 Route::get('/member/{member_id}', [PublicMemberController::class, 'show']);
 Route::controller(AuthController::class)->group(function () {
     Route::group(['prefix' => 'auth'], function () {
@@ -393,7 +394,10 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum']], function (
         Route::delete('/faqs/{faq}', [AdminFaqController::class, 'destroy']);
 
         Route::get('/legal', [AdminLegalDocumentController::class, 'index']);
-        Route::put('/legal/{type}', [AdminLegalDocumentController::class, 'update']);
+        Route::post('/legal', [AdminLegalDocumentController::class, 'store']);
+        Route::get('/legal/{legalDocument}', [AdminLegalDocumentController::class, 'show']);
+        Route::put('/legal/{legalDocument}', [AdminLegalDocumentController::class, 'update']);
+        Route::delete('/legal/{legalDocument}', [AdminLegalDocumentController::class, 'destroy']);
 
         Route::get('/roles', [RolePermissionController::class, 'indexRoles']);
         Route::post('/roles', [RolePermissionController::class, 'storeRole']);

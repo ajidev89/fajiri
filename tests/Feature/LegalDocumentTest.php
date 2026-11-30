@@ -39,78 +39,112 @@ class LegalDocumentTest extends TestCase
         })->first();
     }
 
-    public function test_admin_list_includes_every_type_even_when_unwritten(): void
+    public function test_admin_can_create_update_list_and_delete_documents(): void
     {
-        LegalDocument::create([
-            'type' => 'terms',
-            'title' => 'Terms of Service',
-            'content' => '<p>Be kind.</p>',
-        ]);
+        $created = $this->actingAs($this->admin)
+            ->postJson('/v1/admin/legal', [
+                'title' => 'Terms of Use',
+                'content' => '<p>Be kind.</p>',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.slug', 'terms-of-use')
+            ->assertJsonPath('data.is_published', false)
+            ->assertJsonPath('data.published_at', null);
+
+        $id = $created->json('data.id');
+
+        $updated = $this->actingAs($this->admin)
+            ->putJson("/v1/admin/legal/{$id}", [
+                'title' => 'Terms of Use (2026)',
+                'content' => '<p>Updated.</p>',
+                'is_published' => true,
+                'sort_order' => 2,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Terms of Use (2026)')
+            ->assertJsonPath('data.slug', 'terms-of-use')
+            ->assertJsonPath('data.is_published', true);
+
+        $this->assertNotNull($updated->json('data.published_at'));
 
         $this->actingAs($this->admin)
-            ->getJson('/v1/admin/legal')
+            ->postJson('/v1/admin/legal', [
+                'title' => 'Donation Policy',
+                'content' => '<p>Donations are final.</p>',
+            ])
+            ->assertOk();
+
+        $this->actingAs($this->admin)
+            ->getJson('/v1/admin/legal?status=draft')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Donation Policy')
+            ->assertJsonMissingPath('data.0.content');
+
+        $this->actingAs($this->admin)
+            ->getJson("/v1/admin/legal/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.content', '<p>Updated.</p>');
+
+        $this->actingAs($this->admin)
+            ->deleteJson("/v1/admin/legal/{$id}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('legal_documents', ['id' => $id]);
+    }
+
+    public function test_titles_that_clash_get_unique_slugs(): void
+    {
+        $first = LegalDocument::create(['title' => 'Privacy Policy', 'content' => 'a']);
+        $second = LegalDocument::create(['title' => 'Privacy Policy', 'content' => 'b']);
+
+        $this->assertSame('privacy-policy', $first->slug);
+        $this->assertSame('privacy-policy-1', $second->slug);
+    }
+
+    public function test_public_only_sees_published_documents(): void
+    {
+        LegalDocument::create([
+            'title' => 'Code of Conduct',
+            'content' => '<p>Respect everyone.</p>',
+            'is_published' => true,
+            'sort_order' => 1,
+        ]);
+        LegalDocument::create([
+            'title' => 'Brand Guidelines',
+            'content' => '<p>Use the logo well.</p>',
+            'is_published' => true,
+            'sort_order' => 0,
+        ]);
+        LegalDocument::create([
+            'title' => 'Lifetime Membership Agreement',
+            'content' => '<p>Draft.</p>',
+        ]);
+
+        $this->getJson('/v1/legal')
             ->assertOk()
             ->assertJsonCount(2, 'data')
-            ->assertJsonPath('data.0.type', 'terms')
-            ->assertJsonPath('data.0.content', '<p>Be kind.</p>')
-            ->assertJsonPath('data.1.type', 'privacy')
-            ->assertJsonPath('data.1.type_label', 'Privacy Policy')
-            ->assertJsonPath('data.1.id', null)
-            ->assertJsonPath('data.1.content', '');
-    }
+            ->assertJsonPath('data.0.slug', 'brand-guidelines')
+            ->assertJsonPath('data.1.slug', 'code-of-conduct')
+            ->assertJsonMissingPath('data.0.content');
 
-    public function test_admin_can_create_then_update_a_document(): void
-    {
-        $this->actingAs($this->admin)
-            ->putJson('/v1/admin/legal/privacy', [
-                'title' => 'Privacy Policy',
-                'content' => '<p>We keep your data safe.</p>',
-            ])
+        $this->getJson('/v1/legal/code-of-conduct')
             ->assertOk()
-            ->assertJsonPath('data.type', 'privacy')
-            ->assertJsonPath('data.content', '<p>We keep your data safe.</p>');
+            ->assertJsonPath('data.content', '<p>Respect everyone.</p>');
 
-        $this->actingAs($this->admin)
-            ->putJson('/v1/admin/legal/privacy', [
-                'title' => 'Our Privacy Policy',
-                'content' => '<p>Updated.</p>',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.title', 'Our Privacy Policy');
-
-        $this->assertDatabaseCount('legal_documents', 1);
-    }
-
-    public function test_public_can_read_a_document(): void
-    {
-        LegalDocument::create([
-            'type' => 'terms',
-            'title' => 'Terms of Service',
-            'content' => '<p>Be kind.</p>',
-        ]);
-
-        $this->getJson('/v1/legal/terms')
-            ->assertOk()
-            ->assertJsonPath('data.title', 'Terms of Service')
-            ->assertJsonPath('data.content', '<p>Be kind.</p>');
-
-        $this->getJson('/v1/legal/privacy')->assertNotFound();
-        $this->getJson('/v1/legal/cookies')->assertNotFound();
+        $this->getJson('/v1/legal/lifetime-membership-agreement')->assertNotFound();
+        $this->getJson('/v1/legal/does-not-exist')->assertNotFound();
     }
 
     public function test_validation_and_auth(): void
     {
         $this->actingAs($this->admin)
-            ->putJson('/v1/admin/legal/terms', ['title' => '', 'content' => ''])
+            ->postJson('/v1/admin/legal', ['title' => '', 'content' => ''])
             ->assertUnprocessable();
-
-        $this->actingAs($this->admin)
-            ->putJson('/v1/admin/legal/cookies', ['title' => 'x', 'content' => 'y'])
-            ->assertNotFound();
 
         $this->app['auth']->forgetGuards();
 
-        $this->putJson('/v1/admin/legal/terms', ['title' => 'x', 'content' => 'y'])
+        $this->postJson('/v1/admin/legal', ['title' => 'x', 'content' => 'y'])
             ->assertUnauthorized();
     }
 }
