@@ -45,6 +45,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/contact', [ContactController::class, 'submit']);
 Route::get('/faqs/types', [FaqController::class, 'types']);
 Route::get('/faqs', [FaqController::class, 'index']);
+Route::get('/legal', [LegalDocumentController::class, 'index']);
 Route::get('/legal/{type}', [LegalDocumentController::class, 'show']);
 Route::get('/member/{member_id}', [PublicMemberController::class, 'show']);
 Route::controller(AuthController::class)->group(function () {
