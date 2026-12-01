@@ -13,6 +13,7 @@ use Database\Seeders\AddAdminAccount;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
@@ -70,6 +71,80 @@ class GlobalWithdrawalTest extends TestCase
         $this->postJson('/v1/withdrawals', ['iban' => 'nope', 'swift_code' => null] + $this->ibanAccount())
             ->assertStatus(422)
             ->assertJsonValidationErrors(['iban', 'swift_code']);
+    }
+
+    public function test_a_nigerian_account_defaults_to_nuban(): void
+    {
+        Sanctum::actingAs($this->createMember('ng@example.com', 1));
+
+        $this->postJson('/v1/withdrawals', $this->nubanAccount())
+            ->assertOk()
+            ->assertJsonPath('data.account_type', 'nuban')
+            ->assertJsonPath('data.country', 'NG')
+            ->assertJsonPath('data.bank_code', '058');
+    }
+
+    public function test_a_nuban_account_needs_a_ten_digit_account_number_and_a_bank(): void
+    {
+        Sanctum::actingAs($this->createMember('ng@example.com', 1));
+
+        $this->postJson('/v1/withdrawals', ['account_number' => '01234', 'bank_code' => null] + $this->nubanAccount())
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['account_number', 'bank_code']);
+    }
+
+    public function test_a_us_account_defaults_to_aba_and_needs_a_nine_digit_routing_number(): void
+    {
+        Country::create(['id' => 3, 'name' => 'United States', 'iso3' => 'USA', 'iso2' => 'US', 'currency' => 'USD', 'phone_code' => '+1']);
+        Sanctum::actingAs($this->createMember('us@example.com', 3));
+
+        $account = [
+            'pin' => '1234',
+            'account_name' => 'Jane Doe',
+            'bank_name' => 'Chase',
+            'account_number' => '000123456789',
+        ];
+
+        $this->postJson('/v1/withdrawals', $account + ['routing_number' => '12345'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['routing_number']);
+
+        $this->postJson('/v1/withdrawals', $account + ['routing_number' => '021000021'])
+            ->assertOk()
+            ->assertJsonPath('data.account_type', 'aba')
+            ->assertJsonPath('data.routing_number', '021000021');
+    }
+
+    public function test_the_migration_relabels_nigerian_and_us_local_accounts(): void
+    {
+        Country::create(['id' => 3, 'name' => 'United States', 'iso3' => 'USA', 'iso2' => 'US', 'currency' => 'USD', 'phone_code' => '+1']);
+        $nigerian = $this->createMember('ng@example.com', 1);
+        $american = $this->createMember('us@example.com', 3);
+
+        $insert = fn (User $user, ?string $country, string $type) => DB::table('withdrawal_accounts')->insertGetId([
+            'user_id' => $user->id,
+            'country' => $country,
+            'account_type' => $type,
+            'account_number' => '0123456789',
+            'default' => true,
+        ]);
+
+        $ng = $insert($nigerian, 'NG', 'local');
+        $legacy = $insert($nigerian, null, 'local');
+        $us = $insert($american, 'US', 'local');
+        $de = $insert($this->member, 'DE', 'local');
+        $iban = $insert($nigerian, 'NG', 'iban');
+
+        (require database_path('migrations/2026_12_01_120000_set_withdrawal_account_routing_types.php'))->up();
+
+        $type = fn (int $id) => DB::table('withdrawal_accounts')->where('id', $id)->value('account_type');
+
+        $this->assertSame('nuban', $type($ng));
+        $this->assertSame('nuban', $type($legacy));
+        $this->assertSame('NG', DB::table('withdrawal_accounts')->where('id', $legacy)->value('country'));
+        $this->assertSame('aba', $type($us));
+        $this->assertSame('local', $type($de));
+        $this->assertSame('iban', $type($iban));
     }
 
     public function test_withdrawing_creates_a_request_and_holds_the_money_without_paying_out(): void
@@ -199,6 +274,20 @@ class GlobalWithdrawalTest extends TestCase
             'bank_name' => 'Commerzbank',
             'iban' => 'DE89 3704 0044 0532 0130 00',
             'swift_code' => 'cobadeffxxx',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function nubanAccount(): array
+    {
+        return [
+            'pin' => '1234',
+            'account_name' => 'ADA OBI',
+            'bank_name' => 'Guaranty Trust Bank',
+            'bank_code' => '058',
+            'account_number' => '0123456789',
         ];
     }
 
