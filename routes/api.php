@@ -394,6 +394,7 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum']], function (
         Route::delete('/faqs/{faq}', [AdminFaqController::class, 'destroy']);
 
         Route::get('/legal', [AdminLegalDocumentController::class, 'index']);
+        Route::get('/legal/catalogue', [AdminLegalDocumentController::class, 'catalogue']);
         Route::post('/legal', [AdminLegalDocumentController::class, 'store']);
         Route::get('/legal/{legalDocument}', [AdminLegalDocumentController::class, 'show']);
         Route::put('/legal/{legalDocument}', [AdminLegalDocumentController::class, 'update']);

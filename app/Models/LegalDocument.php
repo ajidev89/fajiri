@@ -2,14 +2,18 @@
 
 namespace App\Models;
 
-use App\Http\Traits\SluggableTrait;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
+/**
+ * The slug identifies the document (see App\Enums\Legal\Document) and is
+ * unique, so the same document cannot exist twice.
+ */
 class LegalDocument extends Model
 {
-    use HasUuids, SluggableTrait;
+    use HasUuids;
 
     protected $fillable = [
         'title',
@@ -25,10 +29,6 @@ class LegalDocument extends Model
         'sort_order' => 0,
     ];
 
-    public $sluggable = [
-        'source' => 'title',
-    ];
-
     protected function casts(): array
     {
         return [
@@ -40,6 +40,15 @@ class LegalDocument extends Model
 
     protected static function booted(): void
     {
+        // The API always sends a catalogue slug; this only covers code that
+        // creates a document from a title. No numbered copies are made: a
+        // slug that already exists fails the unique index.
+        static::creating(function (LegalDocument $document) {
+            if (! filled($document->slug)) {
+                $document->slug = Str::slug($document->title);
+            }
+        });
+
         // Stamp the first time a document goes live; keep it on later edits.
         static::saving(function (LegalDocument $document) {
             if ($document->is_published && ! $document->published_at) {
