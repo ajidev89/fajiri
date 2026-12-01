@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\API\Admin;
 
+use App\Enums\Legal\Document;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Legal\LegalDocumentRequest;
+use App\Http\Requests\Legal\StoreLegalDocumentRequest;
 use App\Http\Resources\Legal\LegalDocumentResource;
 use App\Models\LegalDocument;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class AdminLegalDocumentController extends Controller
 {
@@ -52,9 +56,35 @@ class AdminLegalDocumentController extends Controller
         );
     }
 
-    public function store(LegalDocumentRequest $request)
+    /**
+     * Every catalogue document, with the id of the saved copy (null when it
+     * has not been added yet), so the admin can offer only what is missing.
+     */
+    public function catalogue()
     {
-        $document = LegalDocument::create($request->validated());
+        $saved = LegalDocument::query()
+            ->whereIn('slug', Document::values())
+            ->pluck('id', 'slug');
+
+        $data = collect(Document::cases())->map(fn (Document $document) => [
+            'slug' => $document->value,
+            'title' => $document->label(),
+            'document_id' => $saved->get($document->value),
+        ])->values();
+
+        return $this->handleSuccessResponse('Legal document catalogue fetched successfully', $data);
+    }
+
+    public function store(StoreLegalDocumentRequest $request)
+    {
+        try {
+            $document = LegalDocument::create($request->validated());
+        } catch (UniqueConstraintViolationException) {
+            // Two admins added the same document at the same moment.
+            throw ValidationException::withMessages([
+                'slug' => 'This document has already been added. Edit the existing one instead.',
+            ]);
+        }
 
         return $this->handleSuccessResponse(
             'Legal document created successfully',

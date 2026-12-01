@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Legal\Document;
 use App\Models\Country;
 use App\Models\LegalDocument;
 use App\Models\User;
@@ -39,26 +40,34 @@ class LegalDocumentTest extends TestCase
         })->first();
     }
 
-    public function test_admin_can_create_update_list_and_delete_documents(): void
+    public function test_all_catalogue_documents_start_as_drafts(): void
     {
-        $created = $this->actingAs($this->admin)
-            ->postJson('/v1/admin/legal', [
-                'title' => 'Terms of Use',
-                'content' => '<p>Be kind.</p>',
-            ])
-            ->assertOk()
-            ->assertJsonPath('data.slug', 'terms-of-use')
-            ->assertJsonPath('data.is_published', false)
-            ->assertJsonPath('data.published_at', null);
+        $this->assertSame(count(Document::cases()), LegalDocument::count());
 
-        $id = $created->json('data.id');
+        $this->actingAs($this->admin)
+            ->getJson('/v1/admin/legal?per_page=50')
+            ->assertOk()
+            ->assertJsonCount(11, 'data')
+            ->assertJsonPath('data.0.slug', 'terms-of-use')
+            ->assertJsonPath('data.0.title', 'Terms of Use')
+            ->assertJsonPath('data.0.is_published', false)
+            ->assertJsonPath('data.10.slug', 'lifetime-membership-agreement')
+            ->assertJsonMissingPath('data.0.content');
+
+        $this->getJson('/v1/legal')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
+    public function test_admin_can_edit_and_publish_a_document(): void
+    {
+        $id = $this->document(Document::TERMS_OF_USE)->id;
 
         $updated = $this->actingAs($this->admin)
             ->putJson("/v1/admin/legal/{$id}", [
                 'title' => 'Terms of Use (2026)',
-                'content' => '<p>Updated.</p>',
+                'content' => '<p>Be kind.</p>',
                 'is_published' => true,
-                'sort_order' => 2,
             ])
             ->assertOk()
             ->assertJsonPath('data.title', 'Terms of Use (2026)')
@@ -68,57 +77,86 @@ class LegalDocumentTest extends TestCase
         $this->assertNotNull($updated->json('data.published_at'));
 
         $this->actingAs($this->admin)
-            ->postJson('/v1/admin/legal', [
-                'title' => 'Donation Policy',
-                'content' => '<p>Donations are final.</p>',
-            ])
-            ->assertOk();
-
-        $this->actingAs($this->admin)
-            ->getJson('/v1/admin/legal?status=draft')
-            ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.title', 'Donation Policy')
-            ->assertJsonMissingPath('data.0.content');
-
-        $this->actingAs($this->admin)
             ->getJson("/v1/admin/legal/{$id}")
             ->assertOk()
-            ->assertJsonPath('data.content', '<p>Updated.</p>');
+            ->assertJsonPath('data.content', '<p>Be kind.</p>');
 
         $this->actingAs($this->admin)
-            ->deleteJson("/v1/admin/legal/{$id}")
-            ->assertOk();
-
-        $this->assertDatabaseMissing('legal_documents', ['id' => $id]);
+            ->getJson('/v1/admin/legal?status=published')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $id);
     }
 
-    public function test_titles_that_clash_get_unique_slugs(): void
+    public function test_the_same_document_cannot_be_added_twice(): void
     {
-        $first = LegalDocument::create(['title' => 'Privacy Policy', 'content' => 'a']);
-        $second = LegalDocument::create(['title' => 'Privacy Policy', 'content' => 'b']);
+        $this->actingAs($this->admin)
+            ->postJson('/v1/admin/legal', [
+                'slug' => 'privacy-policy',
+                'content' => '<p>Copy.</p>',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['slug' => 'already been added']);
 
-        $this->assertSame('privacy-policy', $first->slug);
-        $this->assertSame('privacy-policy-1', $second->slug);
+        $this->actingAs($this->admin)
+            ->postJson('/v1/admin/legal', [
+                'slug' => 'refund-policy',
+                'title' => 'Refund Policy',
+                'content' => '<p>No.</p>',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['slug' => 'one of the legal documents']);
+
+        $this->assertSame(1, LegalDocument::where('slug', 'privacy-policy')->count());
+        $this->assertSame(11, LegalDocument::count());
+    }
+
+    public function test_a_deleted_document_can_be_added_again(): void
+    {
+        $donation = $this->document(Document::DONATION_POLICY);
+
+        $this->actingAs($this->admin)
+            ->deleteJson("/v1/admin/legal/{$donation->id}")
+            ->assertOk();
+
+        $this->actingAs($this->admin)
+            ->getJson('/v1/admin/legal/catalogue')
+            ->assertOk()
+            ->assertJsonCount(11, 'data')
+            ->assertJsonPath('data.0.slug', 'terms-of-use')
+            ->assertJsonPath('data.0.title', 'Terms of Use')
+            ->assertJsonPath('data.0.document_id', $this->document(Document::TERMS_OF_USE)->id)
+            ->assertJsonPath('data.8.slug', 'donation-policy')
+            ->assertJsonPath('data.8.document_id', null);
+
+        $created = $this->actingAs($this->admin)
+            ->postJson('/v1/admin/legal', [
+                'slug' => 'donation-policy',
+                'content' => '<p>Donations are final.</p>',
+                'is_published' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.slug', 'donation-policy')
+            ->assertJsonPath('data.title', 'Donation Policy')
+            ->assertJsonPath('data.sort_order', 8)
+            ->assertJsonPath('data.is_published', true);
+
+        $this->actingAs($this->admin)
+            ->getJson('/v1/admin/legal/catalogue')
+            ->assertJsonPath('data.8.document_id', $created->json('data.id'));
     }
 
     public function test_public_only_sees_published_documents(): void
     {
-        LegalDocument::create([
-            'title' => 'Code of Conduct',
+        $this->document(Document::CODE_OF_CONDUCT)->update([
             'content' => '<p>Respect everyone.</p>',
             'is_published' => true,
             'sort_order' => 1,
         ]);
-        LegalDocument::create([
-            'title' => 'Brand Guidelines',
+        $this->document(Document::BRAND_GUIDELINES)->update([
             'content' => '<p>Use the logo well.</p>',
             'is_published' => true,
             'sort_order' => 0,
-        ]);
-        LegalDocument::create([
-            'title' => 'Lifetime Membership Agreement',
-            'content' => '<p>Draft.</p>',
         ]);
 
         $this->getJson('/v1/legal')
@@ -138,13 +176,27 @@ class LegalDocumentTest extends TestCase
 
     public function test_validation_and_auth(): void
     {
+        $id = $this->document(Document::TERMS_OF_USE)->id;
+
         $this->actingAs($this->admin)
-            ->postJson('/v1/admin/legal', ['title' => '', 'content' => ''])
-            ->assertUnprocessable();
+            ->putJson("/v1/admin/legal/{$id}", ['title' => '', 'content' => ''])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['title', 'content']);
+
+        $this->actingAs($this->admin)
+            ->postJson('/v1/admin/legal', ['content' => 'x'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['slug']);
 
         $this->app['auth']->forgetGuards();
 
-        $this->postJson('/v1/admin/legal', ['title' => 'x', 'content' => 'y'])
+        $this->postJson('/v1/admin/legal', ['slug' => 'terms-of-use', 'content' => 'y'])
             ->assertUnauthorized();
+        $this->getJson('/v1/admin/legal/catalogue')->assertUnauthorized();
+    }
+
+    private function document(Document $document): LegalDocument
+    {
+        return LegalDocument::where('slug', $document->value)->firstOrFail();
     }
 }
