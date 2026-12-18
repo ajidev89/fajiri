@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 /**
- * The slug identifies the document (see App\Enums\Legal\Document) and is
- * unique, so the same document cannot exist twice.
+ * The slug is the document's public URL (/legal/{slug}) and is unique.
+ * Admins can add as many documents as they need.
  */
 class LegalDocument extends Model
 {
@@ -40,12 +40,10 @@ class LegalDocument extends Model
 
     protected static function booted(): void
     {
-        // The API always sends a catalogue slug; this only covers code that
-        // creates a document from a title. No numbered copies are made: a
-        // slug that already exists fails the unique index.
+        // With no slug given, make one from the title, numbered when taken.
         static::creating(function (LegalDocument $document) {
             if (! filled($document->slug)) {
-                $document->slug = Str::slug($document->title);
+                $document->slug = static::uniqueSlug($document->title);
             }
         });
 
@@ -55,6 +53,18 @@ class LegalDocument extends Model
                 $document->published_at = now();
             }
         });
+    }
+
+    public static function uniqueSlug(string $title): string
+    {
+        $base = Str::slug($title) ?: 'document';
+        $slug = $base;
+
+        for ($i = 2; static::where('slug', $slug)->exists(); $i++) {
+            $slug = "{$base}-{$i}";
+        }
+
+        return $slug;
     }
 
     public function scopePublished(Builder $query): Builder

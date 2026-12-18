@@ -57,8 +57,8 @@ class AdminLegalDocumentController extends Controller
     }
 
     /**
-     * Every catalogue document, with the id of the saved copy (null when it
-     * has not been added yet), so the admin can offer only what is missing.
+     * The standard documents, with the id of the saved copy (null when it has
+     * not been added), as suggestions. Admins can add other documents too.
      */
     public function catalogue()
     {
@@ -80,9 +80,9 @@ class AdminLegalDocumentController extends Controller
         try {
             $document = LegalDocument::create($request->validated());
         } catch (UniqueConstraintViolationException) {
-            // Two admins added the same document at the same moment.
+            // Two admins took the same link at the same moment.
             throw ValidationException::withMessages([
-                'slug' => 'This document has already been added. Edit the existing one instead.',
+                'slug' => 'Another document already uses this link. Choose a different one.',
             ]);
         }
 

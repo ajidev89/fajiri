@@ -88,27 +88,56 @@ class LegalDocumentTest extends TestCase
             ->assertJsonPath('data.0.id', $id);
     }
 
-    public function test_the_same_document_cannot_be_added_twice(): void
+    public function test_admin_can_add_as_many_documents_as_they_need(): void
+    {
+        $refund = $this->actingAs($this->admin)
+            ->postJson('/v1/admin/legal', [
+                'title' => 'Refund Policy',
+                'content' => '<p>Refunds within 14 days.</p>',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.slug', 'refund-policy')
+            ->assertJsonPath('data.title', 'Refund Policy')
+            ->assertJsonPath('data.sort_order', 11);
+
+        // Same title again: the link is numbered rather than refused.
+        $this->actingAs($this->admin)
+            ->postJson('/v1/admin/legal', [
+                'title' => 'Refund Policy',
+                'content' => '<p>Second copy.</p>',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.slug', 'refund-policy-2')
+            ->assertJsonPath('data.sort_order', 12);
+
+        // A custom link is cleaned up into a slug.
+        $this->actingAs($this->admin)
+            ->postJson('/v1/admin/legal', [
+                'title' => 'Cookie Notice',
+                'slug' => 'Cookies & Tracking',
+                'content' => '<p>We use cookies.</p>',
+                'sort_order' => 3,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.slug', 'cookies-tracking')
+            ->assertJsonPath('data.sort_order', 3);
+
+        $this->assertSame(14, LegalDocument::count());
+        $this->assertNotNull($refund->json('data.id'));
+    }
+
+    public function test_a_link_already_in_use_is_refused(): void
     {
         $this->actingAs($this->admin)
             ->postJson('/v1/admin/legal', [
+                'title' => 'Another privacy policy',
                 'slug' => 'privacy-policy',
                 'content' => '<p>Copy.</p>',
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['slug' => 'already been added']);
-
-        $this->actingAs($this->admin)
-            ->postJson('/v1/admin/legal', [
-                'slug' => 'refund-policy',
-                'title' => 'Refund Policy',
-                'content' => '<p>No.</p>',
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['slug' => 'one of the legal documents']);
+            ->assertJsonValidationErrors(['slug' => 'already uses this link']);
 
         $this->assertSame(1, LegalDocument::where('slug', 'privacy-policy')->count());
-        $this->assertSame(11, LegalDocument::count());
     }
 
     public function test_a_deleted_document_can_be_added_again(): void
@@ -186,7 +215,7 @@ class LegalDocumentTest extends TestCase
         $this->actingAs($this->admin)
             ->postJson('/v1/admin/legal', ['content' => 'x'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['slug']);
+            ->assertJsonValidationErrors(['title']);
 
         $this->app['auth']->forgetGuards();
 

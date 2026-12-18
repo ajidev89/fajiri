@@ -3,25 +3,35 @@
 namespace App\Http\Requests\Legal;
 
 use App\Enums\Legal\Document;
+use App\Models\LegalDocument;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
- * Adding a document means picking one of the catalogue documents that has
- * not been added yet. The title defaults to the catalogue name.
+ * Admins add as many legal documents as they need. The slug (the public URL,
+ * /legal/{slug}) is optional: left out, it is made from the title and
+ * numbered when taken. A catalogue slug with no title gets the catalogue name.
  */
 class StoreLegalDocumentRequest extends LegalDocumentRequest
 {
     protected function prepareForValidation(): void
     {
-        $document = Document::tryFrom((string) $this->input('slug'));
+        $slug = Str::slug((string) $this->input('slug'));
+        $document = Document::tryFrom($slug);
 
         if ($document && ! $this->filled('title')) {
             $this->merge(['title' => $document->label()]);
         }
 
-        if ($document && ! $this->has('sort_order')) {
-            $this->merge(['sort_order' => $document->position()]);
+        $this->merge(['slug' => $slug !== '' ? $slug : null]);
+
+        if (! $this->has('sort_order')) {
+            $this->merge([
+                'sort_order' => $document
+                    ? $document->position()
+                    : (int) LegalDocument::max('sort_order') + 1,
+            ]);
         }
     }
 
@@ -31,7 +41,7 @@ class StoreLegalDocumentRequest extends LegalDocumentRequest
     public function rules(): array
     {
         return [
-            'slug' => ['required', 'string', Rule::in(Document::values()), Rule::unique('legal_documents', 'slug')],
+            'slug' => ['nullable', 'string', 'max:255', Rule::unique('legal_documents', 'slug')],
             ...parent::rules(),
         ];
     }
@@ -39,9 +49,7 @@ class StoreLegalDocumentRequest extends LegalDocumentRequest
     public function messages(): array
     {
         return [
-            'slug.required' => 'Choose which document to add',
-            'slug.in' => 'Choose one of the legal documents in the list',
-            'slug.unique' => 'This document has already been added. Edit the existing one instead.',
+            'slug.unique' => 'Another document already uses this link. Choose a different one.',
         ];
     }
 }

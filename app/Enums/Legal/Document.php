@@ -5,9 +5,9 @@ namespace App\Enums\Legal;
 use App\Http\Traits\EnumTrait;
 
 /**
- * The legal documents Fajiri publishes. Each can exist once: its value is the
- * document's slug (the public URL, /legal/{slug}), and the slug column is
- * unique. The order here is the default sort order.
+ * The standard legal documents Fajiri publishes, offered as suggestions;
+ * admins can add any other document too. The value is the document's slug
+ * (the public URL, /legal/{slug}). The order here is the default sort order.
  */
 enum Document: string
 {
