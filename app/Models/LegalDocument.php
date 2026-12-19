@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The slug is the document's public URL (/legal/{slug}) and is unique.
@@ -70,5 +72,17 @@ class LegalDocument extends Model
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('is_published', true);
+    }
+
+    /**
+     * The document as a downloadable A4 PDF, named after its slug.
+     */
+    public function pdfDownload(): Response
+    {
+        $filename = ($this->slug ?: Str::slug($this->title) ?: 'legal-document').'.pdf';
+
+        return Pdf::loadView('pdf.legal-document', ['document' => $this])
+            ->setPaper('a4')
+            ->download($filename);
     }
 }

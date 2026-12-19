@@ -47,6 +47,7 @@ Route::get('/faqs/types', [FaqController::class, 'types']);
 Route::get('/faqs', [FaqController::class, 'index']);
 Route::get('/legal', [LegalDocumentController::class, 'index']);
 Route::get('/legal/{slug}', [LegalDocumentController::class, 'show']);
+Route::get('/legal/{document}/pdf', [LegalDocumentController::class, 'pdf']);
 Route::get('/member/{member_id}', [PublicMemberController::class, 'show']);
 Route::controller(AuthController::class)->group(function () {
     Route::group(['prefix' => 'auth'], function () {
