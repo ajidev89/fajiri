@@ -100,9 +100,20 @@ class UsersRepository implements UsersRepositoryInterface
         return $user->donations()->with(['donatable', 'user.profile'])->latest()->paginate(10);
     }
 
-    public function transactions(User $user)
+    /**
+     * The user's wallet transactions, newest first. exclude_status takes a
+     * comma-separated list (e.g. "pending") to leave those out.
+     */
+    public function transactions(User $user, array $filters = [])
     {
-        return $user->transactions()->with('wallet')->latest()->paginate(10);
+        $excluded = array_filter(array_map('trim', explode(',', (string) ($filters['exclude_status'] ?? ''))));
+        $perPage = min(max((int) ($filters['per_page'] ?? 10), 1), 50);
+
+        return $user->transactions()
+            ->with('wallet')
+            ->when($excluded !== [], fn ($query) => $query->whereNotIn('transactions.status', $excluded))
+            ->latest('transactions.created_at')
+            ->paginate($perPage);
     }
 
     public function referrals(User $user)

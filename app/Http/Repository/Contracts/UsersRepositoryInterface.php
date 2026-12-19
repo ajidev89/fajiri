@@ -28,7 +28,10 @@ interface UsersRepositoryInterface
 
     public function donations(User $user);
 
-    public function transactions(User $user);
+    /**
+     * @param  array{exclude_status?: string|null, per_page?: int|null}  $filters
+     */
+    public function transactions(User $user, array $filters = []);
 
     public function referrals(User $user);
 

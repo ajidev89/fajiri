@@ -10,6 +10,7 @@ use App\Http\Resources\UserPlanResource;
 use App\Http\Services\CloudinaryService;
 use App\Http\Traits\AuthUserTrait;
 use App\Http\Traits\ResponseTrait;
+use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -43,8 +44,9 @@ class UserRepository implements UserRepositoryInterface
 
     public function transactions($request)
     {
+        // A user without a wallet yet has no history; the query below then matches nothing.
         $wallet = $this->user()->wallet;
-        $transactions = $wallet->transactions()->latest()->when($request->type, function ($query) use ($request) {
+        $transactions = Transaction::query()->with('wallet')->where('wallet_id', $wallet?->id)->latest()->when($request->type, function ($query) use ($request) {
             return $query->where('type', $request->type);
         })->when($request->status, function ($query) use ($request) {
             return $query->where('status', $request->status);

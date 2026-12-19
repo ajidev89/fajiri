@@ -122,9 +122,14 @@ class UsersController extends Controller
         return $this->handleSuccessCollectionResponse('Successfully fetched user donations', DonationResource::collection($donations));
     }
 
-    public function transactions(User $user)
+    public function transactions(Request $request, User $user)
     {
-        $transactions = $this->usersRepositoryInterface->transactions($user);
+        $filters = $request->validate([
+            'exclude_status' => ['nullable', 'string', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        $transactions = $this->usersRepositoryInterface->transactions($user, $filters);
 
         return $this->handleSuccessCollectionResponse('Successfully fetched user transactions', TransactionResource::collection($transactions));
     }

@@ -9,7 +9,9 @@ use App\Http\Traits\PlanActivationTrait;
 use App\Models\Country;
 use App\Models\Plan;
 use App\Models\Role;
+use App\Models\Transaction;
 use App\Models\User;
+use App\Models\Wallet;
 use App\Services\ReferralRewardService;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -112,6 +114,81 @@ class ReferralRewardTest extends TestCase
             'wallet_id' => $referrer->wallet()->first()->id,
             'status' => 'completed',
         ]);
+    }
+
+    public function test_rewards_paid_before_the_referred_person_paid_go_back_to_pending(): void
+    {
+        Mail::fake();
+        $referrer = $this->createMember('referrer@example.com');
+        $wallet = $referrer->wallet()->create(['currency' => 'NGN', 'balance' => 0]);
+
+        // Paid at sign-up by the old code; neither referred person has paid yet.
+        $unpaid = $this->createMember('unpaid@example.com', $referrer->id);
+        $this->oldStyleReward($wallet, $unpaid);
+
+        $paid = $this->createMember('paid@example.com', $referrer->id);
+        $paid->wallet()->create(['currency' => 'NGN', 'balance' => 5000]);
+        $this->oldStyleReward($wallet, $paid);
+        app(PlanRepository::class)->subscribeUser($paid, $this->createPlan('Bronze', 5000)->id);
+
+        $this->assertSame(10000.0, (float) $wallet->fresh()->balance);
+
+        // Dry run changes nothing.
+        $this->artisan('referrals:reclaim-early-rewards')->assertSuccessful();
+        $this->assertSame(10000.0, (float) $wallet->fresh()->balance);
+
+        $this->artisan('referrals:reclaim-early-rewards --apply')->assertSuccessful();
+
+        $this->assertSame(5000.0, (float) $wallet->fresh()->balance);
+        $this->assertSame('pending', $this->rewardFor($unpaid)->status);
+        $this->assertSame('completed', $this->rewardFor($paid)->status);
+
+        // Once the unpaid person pays, the bonus is paid once.
+        $unpaid->wallet()->create(['currency' => 'NGN', 'balance' => 5000]);
+        app(PlanRepository::class)->subscribeUser($unpaid, $this->createPlan('Silver', 5000)->id);
+
+        $this->assertSame(10000.0, (float) $wallet->fresh()->balance);
+        $this->assertSame('completed', $this->rewardFor($unpaid)->status);
+
+        // Running again finds nothing to change.
+        $this->artisan('referrals:reclaim-early-rewards --apply')->assertSuccessful();
+        $this->assertSame(10000.0, (float) $wallet->fresh()->balance);
+    }
+
+    public function test_a_reward_already_withdrawn_is_left_for_review(): void
+    {
+        $referrer = $this->createMember('referrer@example.com');
+        $wallet = $referrer->wallet()->create(['currency' => 'NGN', 'balance' => 0]);
+        $unpaid = $this->createMember('unpaid@example.com', $referrer->id);
+        $this->oldStyleReward($wallet, $unpaid);
+        $wallet->update(['balance' => 1000]);
+
+        $this->artisan('referrals:reclaim-early-rewards --apply')->assertSuccessful();
+
+        $this->assertSame(1000.0, (float) $wallet->fresh()->balance);
+        $this->assertSame('completed', $this->rewardFor($unpaid)->status);
+    }
+
+    /** What the June–July 2026 code did at sign-up. */
+    private function oldStyleReward(Wallet $wallet, User $referred): void
+    {
+        $wallet->increment('balance', 5000);
+        $wallet->transactions()->create([
+            'amount' => 5000,
+            'type' => 'deposit',
+            'description' => 'Referral bonus',
+            'reference' => 'REF-'.Str::upper(Str::random(10)),
+            'status' => 'completed',
+            'metadata' => ['referred_user_id' => $referred->id],
+        ]);
+    }
+
+    private function rewardFor(User $referred): Transaction
+    {
+        return Transaction::query()
+            ->where('description', 'Referral bonus')
+            ->where('metadata->referred_user_id', $referred->id)
+            ->sole();
     }
 
     private function createPlan(string $name, float $price): Plan
