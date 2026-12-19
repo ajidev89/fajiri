@@ -32,6 +32,17 @@ class FaqType extends Model
         return $this->hasMany(Faq::class, 'type', 'value');
     }
 
+    public static function uniqueValue(string $base): string
+    {
+        $value = $base;
+
+        for ($i = 2; static::where('value', $value)->exists(); $i++) {
+            $value = "{$base}-{$i}";
+        }
+
+        return $value;
+    }
+
     public static function ordered()
     {
         return static::query()->orderBy('sort_order')->orderBy('label');

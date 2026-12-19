@@ -8,7 +8,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
- * A new FAQ type needs only a label; its value is made from the label.
+ * A new FAQ type needs only a name; its value is made from the name
+ * (numbered when that value is taken by a renamed type).
  */
 class FaqTypeRequest extends ApiRequest
 {
@@ -23,7 +24,7 @@ class FaqTypeRequest extends ApiRequest
 
         $this->merge([
             'label' => $label,
-            'value' => Str::slug($label),
+            'slug' => Str::slug($label),
         ]);
     }
 
@@ -33,16 +34,16 @@ class FaqTypeRequest extends ApiRequest
     public function rules(): array
     {
         return [
-            'label' => ['required', 'string', 'max:100'],
-            'value' => ['required', 'string', 'max:100', Rule::unique('faq_types', 'value')],
+            'label' => ['required', 'string', 'max:100', Rule::unique('faq_types', 'label')],
+            'slug' => ['required', 'string'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'value.required' => 'Enter a type name with at least one letter or number.',
-            'value.unique' => 'A type with this name already exists.',
+            'label.unique' => 'A type with this name already exists.',
+            'slug.required' => 'Enter a type name with at least one letter or number.',
         ];
     }
 }

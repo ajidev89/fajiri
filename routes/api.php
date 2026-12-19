@@ -390,7 +390,10 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth:sanctum']], function (
     Route::group(['middleware' => ['permission:system_settings']], function () {
         Route::get('/faqs', [AdminFaqController::class, 'index']);
         Route::post('/faqs', [AdminFaqController::class, 'store']);
+        Route::get('/faqs/types', [AdminFaqController::class, 'types']);
         Route::post('/faqs/types', [AdminFaqController::class, 'storeType']);
+        Route::put('/faqs/types/{faqType}', [AdminFaqController::class, 'updateType']);
+        Route::delete('/faqs/types/{faqType}', [AdminFaqController::class, 'destroyType']);
         Route::put('/faqs/{faq}', [AdminFaqController::class, 'update']);
         Route::delete('/faqs/{faq}', [AdminFaqController::class, 'destroy']);
 
