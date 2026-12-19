@@ -28,7 +28,7 @@ class AdminWithdrawalController extends Controller
             'to' => 'nullable|date',
         ]);
 
-        $query = WithdrawalRequest::query()->with(['user.profile', 'user.country', 'user.wallet', 'user.kyc', 'reviewer']);
+        $query = WithdrawalRequest::query()->with(['user.profile', 'user.country', 'user.wallet', 'reviewer']);
 
         if ($request->filled('status') && $request->input('status') !== 'all') {
             $query->where('status', $request->input('status'));
@@ -75,7 +75,7 @@ class AdminWithdrawalController extends Controller
 
     public function show(string $id)
     {
-        $withdrawal = WithdrawalRequest::with(['user.profile', 'user.country', 'user.wallet', 'user.kyc', 'reviewer'])->findOrFail($id);
+        $withdrawal = WithdrawalRequest::with(['user.profile', 'user.country', 'user.wallet', 'reviewer'])->findOrFail($id);
 
         return $this->handleSuccessResponse('Successfully fetched withdrawal request', new WithdrawalRequestResource($withdrawal));
     }
@@ -121,7 +121,7 @@ class AdminWithdrawalController extends Controller
             return $this->handleErrorResponse($e->getMessage(), 422);
         }
 
-        $withdrawal->load(['user.profile', 'user.country', 'user.wallet', 'user.kyc', 'reviewer']);
+        $withdrawal->load(['user.profile', 'user.country', 'user.wallet', 'reviewer']);
 
         return $this->handleSuccessResponse($message, new WithdrawalRequestResource($withdrawal));
     }

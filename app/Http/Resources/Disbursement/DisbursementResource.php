@@ -30,7 +30,6 @@ class DisbursementResource extends JsonResource
                 'id'       => $this->requestedBy->id,
                 'name'     => $this->requestedBy->profile ? trim($this->requestedBy->profile->first_name . ' ' . $this->requestedBy->profile->last_name) : $this->requestedBy->username,
                 'email'    => $this->requestedBy->email,
-                'kyc'      => $this->requestedBy->kyc?->status ?? 'unverified',
             ] : null,
             'disbursed_by'               => $this->disbursedBy ? [
                 'id'       => $this->disbursedBy->id,

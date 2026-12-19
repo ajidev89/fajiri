@@ -1,7 +1,5 @@
 <?php
 
-use App\Enums\Kyc\Provider;
-use App\Enums\Verification\Status;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -16,9 +14,9 @@ return new class extends Migration
         Schema::create('verification_sessions', function (Blueprint $table) {
             $table->uuid("id")->primary();
             $table->foreignUuid("user_id")->constrained()->cascadeOnDelete();
-            $table->enum("provider", Provider::values())->default(Provider::VERIFF->value);
+            $table->enum("provider", ['veriff'])->default('veriff');
             $table->string("session_id")->nullable();
-            $table->enum("status", Status::values())->default(Status::CREATED->value);
+            $table->enum("status", ['created', 'in_progress', 'completed', 'failed'])->default('created');
             $table->timestamps();
         });
     }

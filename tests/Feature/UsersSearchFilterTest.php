@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\User\AccountType;
 use App\Enums\User\Status;
 use App\Models\Country;
+use App\Models\Plan;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\AddAdminAccount;
@@ -12,6 +13,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class UsersSearchFilterTest extends TestCase
@@ -213,6 +215,42 @@ class UsersSearchFilterTest extends TestCase
     /**
      * @param  array<string, mixed>  $overrides
      */
+    public function test_members_can_be_filtered_by_active_plan(): void
+    {
+        $plan = Plan::create([
+            'name' => 'Lifetime',
+            'slug' => 'lifetime-'.Str::lower(Str::random(4)),
+            'price' => 5000,
+            'currency' => 'NGN',
+            'status' => true,
+        ]);
+
+        $withPlan = $this->createMember(['email' => 'paid@example.com', 'first_name' => 'Pat', 'last_name' => 'Paid']);
+        $withPlan->plans()->attach($plan->id, ['id' => Str::uuid(), 'status' => 'active', 'started_at' => now()]);
+
+        // Only an old, inactive plan: counts as no active plan.
+        $lapsed = $this->createMember(['email' => 'lapsed@example.com', 'first_name' => 'Lee', 'last_name' => 'Lapsed']);
+        $lapsed->plans()->attach($plan->id, ['id' => Str::uuid(), 'status' => 'inactive', 'started_at' => now()->subYear()]);
+
+        $none = $this->createMember(['email' => 'none@example.com', 'first_name' => 'Nia', 'last_name' => 'None']);
+
+        $emails = fn ($response) => collect($response->json('data'))->pluck('email')->sort()->values()->all();
+
+        $yes = $this->actingAs($this->admin)->getJson('/v1/users?active_plan=yes')->assertOk();
+        $this->assertSame(['paid@example.com'], $emails($yes));
+
+        $no = $this->actingAs($this->admin)->getJson('/v1/users?active_plan=no')->assertOk();
+        $this->assertSame(['lapsed@example.com', 'none@example.com'], $emails($no));
+
+        $all = $this->actingAs($this->admin)->getJson('/v1/users')->assertOk();
+        $this->assertSame(['lapsed@example.com', 'none@example.com', 'paid@example.com'], $emails($all));
+
+        // Works alongside other filters.
+        $none->update(['status' => Status::SUSPENDED->value]);
+        $noActive = $this->actingAs($this->admin)->getJson('/v1/users?active_plan=no&status=active')->assertOk();
+        $this->assertSame(['lapsed@example.com'], $emails($noActive));
+    }
+
     protected function createMember(array $overrides): User
     {
         $user = User::create([

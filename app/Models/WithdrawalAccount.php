@@ -21,6 +21,7 @@ class WithdrawalAccount extends Model
         'sort_code',
         'bank_address',
         'account_holder_address',
+        'interac_contact',
         'meta',
         'default',
     ];
@@ -46,6 +47,7 @@ class WithdrawalAccount extends Model
             'sort_code' => $this->sort_code,
             'bank_address' => $this->bank_address,
             'account_holder_address' => $this->account_holder_address,
+            'interac_contact' => $this->interac_contact,
         ], fn ($value) => $value !== null && $value !== '');
     }
 

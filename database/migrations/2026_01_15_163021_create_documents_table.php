@@ -1,7 +1,5 @@
 <?php
 
-use App\Enums\Document\Type;
-use App\Enums\Kyc\Provider;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -16,9 +14,9 @@ return new class extends Migration
         Schema::create('documents', function (Blueprint $table) {
             $table->uuid("id")->primary();
             $table->foreignUuid("user_id")->constrained()->cascadeOnDelete();
-            $table->enum("provider", Provider::values())->default(Provider::VERIFF->value);
+            $table->enum("provider", ['veriff'])->default('veriff');
             $table->foreignUuid("verification_session_id")->nullable();
-            $table->enum("type", Type::values());
+            $table->enum("type", ['document-front', 'document-back', 'face']);
             $table->string("url");
             $table->string("name");
             $table->string("mimetype");

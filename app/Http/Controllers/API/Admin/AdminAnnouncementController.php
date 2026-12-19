@@ -12,7 +12,8 @@ class AdminAnnouncementController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Announcement::query();
+        // Only list announcements sent in the last 30 days.
+        $query = Announcement::query()->where('created_at', '>=', now()->subDays(30));
 
         if ($request->filled('search')) {
             $term = $request->input('search');

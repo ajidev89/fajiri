@@ -45,7 +45,7 @@ class DisbursementController extends Controller
      */
     public function show(string $id)
     {
-        $disbursement = Disbursement::with(['disbursable', 'requestedBy.profile', 'requestedBy.kyc', 'disbursedBy'])->findOrFail($id);
+        $disbursement = Disbursement::with(['disbursable', 'requestedBy.profile', 'disbursedBy'])->findOrFail($id);
 
         return new DisbursementResource($disbursement);
     }

@@ -21,7 +21,7 @@ class AdminDisbursementController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Disbursement::with(['disbursable', 'requestedBy.profile', 'requestedBy.kyc', 'disbursedBy']);
+        $query = Disbursement::with(['disbursable', 'requestedBy.profile', 'disbursedBy']);
 
         if ($request->filled('status') && $request->status !== 'all') {
             $query->where('status', $request->status);

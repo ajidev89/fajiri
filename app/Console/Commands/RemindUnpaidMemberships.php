@@ -57,8 +57,8 @@ class RemindUnpaidMemberships extends Command
 
             try {
                 $firebase->pushNotificationBatch($notified->all(), [
-                    'title' => 'Subscribe to a membership',
-                    'description' => 'You have not paid for a membership yet. Subscribe to a plan to get started.',
+                    'title' => 'Subscribe to Membership',
+                    'description' => 'You haven’t selected a FAJIRI membership plan or made your contribution yet. Choose a plan today to remain part of the FAJIRI Global Family.',
                     'type' => 'membership_subscribe_reminder',
                 ]);
             } catch (\Throwable $e) {
@@ -95,8 +95,8 @@ class RemindUnpaidMemberships extends Command
     {
         Notification::create([
             'user_id' => $user->id,
-            'title' => 'Subscribe to a membership',
-            'message' => 'You have not paid for a membership yet. Subscribe to a plan to get started.',
+            'title' => 'Subscribe to Membership',
+            'message' => 'You haven’t selected a FAJIRI membership plan or made your contribution yet. Choose a plan today to remain part of the FAJIRI Global Family.',
             'type' => 'membership_subscribe_reminder',
         ]);
     }

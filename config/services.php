@@ -42,11 +42,6 @@ return [
         'smssid' => env('TWILIO_SMSSID'),
     ],
 
-    'veriff' => [
-        'baseurl' => env('VERIFF_BASEURL'),
-        'apiKey' => env('VERIFF_APIKEY'),
-        'sigKey' => env('VERIFF_SIGKEY'),
-    ],
 
     'cloudinary' => [
         'cloud_name' => env('CLOUDINARY_CLOUD_NAME'),

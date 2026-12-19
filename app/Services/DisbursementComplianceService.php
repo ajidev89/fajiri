@@ -55,13 +55,13 @@ class DisbursementComplianceService
         }
 
         // 2. Source owner verified
-        $ownerKycPassed = $disbursable->addedBy && ($disbursable->addedBy->kyc?->status === 'verified' || $disbursable->addedBy->email_verified_at !== null);
+        $ownerVerified = $disbursable->addedBy && $disbursable->addedBy->email_verified_at !== null;
         $checks['campaign_owner_verified'] = [
             'name'        => "{$sourceLabel} owner verified",
-            'passed'      => (bool) $ownerKycPassed,
-            'description' => $ownerKycPassed ? "{$sourceLabel} creator identity verified" : "{$sourceLabel} creator has unverified KYC status",
+            'passed'      => (bool) $ownerVerified,
+            'description' => $ownerVerified ? "{$sourceLabel} creator email verified" : "{$sourceLabel} creator email is not verified",
         ];
-        if (!$ownerKycPassed) {
+        if (!$ownerVerified) {
             $riskScore += 25;
             $flags[] = "Unverified {$sourceLabel} owner";
         }

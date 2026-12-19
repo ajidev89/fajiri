@@ -21,7 +21,6 @@ use App\Http\Repository\Contracts\FundraiserRepositoryInterface;
 use App\Http\Repository\Contracts\GoogleRepositoryInterface;
 use App\Http\Repository\Contracts\InitiativeRepositoryInterface;
 use App\Http\Repository\Contracts\InsuranceRepositoryInterface;
-use App\Http\Repository\Contracts\KycRepositoryInterface;
 use App\Http\Repository\Contracts\MediaRepositoryInterface;
 use App\Http\Repository\Contracts\NeedRepositoryInterface;
 use App\Http\Repository\Contracts\NotificationRepositoryInterface;
@@ -45,7 +44,6 @@ use App\Http\Repository\FundraiserRepository;
 use App\Http\Repository\GoogleRepository;
 use App\Http\Repository\InitiativeRepository;
 use App\Http\Repository\InsuranceRepository;
-use App\Http\Repository\KycRepository;
 use App\Http\Repository\MediaRepository;
 use App\Http\Repository\NeedRepository;
 use App\Http\Repository\NotificationRepository;
@@ -69,7 +67,6 @@ class RepositoryServiceProvider extends ServiceProvider
         AuthRepositoryInterface::class => AuthRepository::class,
         OtpRepositoryInterface::class => OtpRepository::class,
         UserRepositoryInterface::class => UserRepository::class,
-        KycRepositoryInterface::class => KycRepository::class,
         GoogleRepositoryInterface::class => GoogleRepository::class,
         CampaignRepositoryInterface::class => CampaignRepository::class,
         DonationRepositoryInterface::class => DonationRepository::class,

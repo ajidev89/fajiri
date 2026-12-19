@@ -224,6 +224,23 @@ class LegalDocumentTest extends TestCase
         $this->getJson('/v1/admin/legal/catalogue')->assertUnauthorized();
     }
 
+    public function test_admin_can_download_a_document_as_pdf(): void
+    {
+        $document = LegalDocument::query()->firstOrFail();
+        $document->update(['content' => '<h2>Section one</h2><p>Terms apply.</p>']);
+
+        $response = $this->actingAs($this->admin)
+            ->get("/v1/admin/legal/{$document->id}/pdf")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertStringContainsString("{$document->slug}.pdf", $response->headers->get('Content-Disposition'));
+
+        $this->app['auth']->forgetGuards();
+        $this->get("/v1/admin/legal/{$document->id}/pdf", ['Accept' => 'application/json'])->assertUnauthorized();
+    }
+
     private function document(Document $document): LegalDocument
     {
         return LegalDocument::where('slug', $document->value)->firstOrFail();

@@ -69,7 +69,7 @@ class RemindUnpaidMembershipsTest extends TestCase
         $this->assertDatabaseHas('notifications', [
             'user_id' => $neverPaid->id,
             'type' => 'membership_subscribe_reminder',
-            'title' => 'Subscribe to a membership',
+            'title' => 'Subscribe to Membership',
         ]);
         $this->assertDatabaseMissing('notifications', [
             'user_id' => $current->id,

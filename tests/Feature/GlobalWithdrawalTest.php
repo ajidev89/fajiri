@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Enums\User\AccountType;
 use App\Mail\WithdrawalStatusMail;
 use App\Models\Country;
-use App\Models\Kyc;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WithdrawalRequest;
@@ -45,7 +44,6 @@ class GlobalWithdrawalTest extends TestCase
         $this->admin = User::whereHas('role', fn ($q) => $q->where('slug', 'super-admin'))->firstOrFail();
         $this->member = $this->createMember('member@example.com', 2);
         $this->member->wallet()->create(['balance' => 1000, 'currency' => 'EUR']);
-        Kyc::create(['user_id' => $this->member->id, 'status' => 'approved']);
     }
 
     public function test_a_member_in_any_country_can_add_an_iban_account_without_a_payment_provider(): void
@@ -115,6 +113,69 @@ class GlobalWithdrawalTest extends TestCase
             ->assertJsonPath('data.routing_number', '021000021');
     }
 
+    public function test_a_canadian_member_can_add_an_interac_account_with_an_email_or_phone(): void
+    {
+        $canada = Country::create(['name' => 'Canada', 'iso3' => 'CAN', 'iso2' => 'CA', 'currency' => 'CAD', 'phone_code' => '+1']);
+        Sanctum::actingAs($this->createMember('ca@example.com', $canada->id));
+
+        $account = ['pin' => '1234', 'account_type' => 'interac', 'account_name' => 'Jane Doe'];
+
+        $this->postJson('/v1/withdrawals', $account + ['interac_contact' => 'not-an-email'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['interac_contact']);
+
+        $this->postJson('/v1/withdrawals', $account + ['interac_contact' => 'Jane@Example.com'])
+            ->assertOk()
+            ->assertJsonPath('data.account_type', 'interac')
+            ->assertJsonPath('data.interac_contact', 'jane@example.com')
+            ->assertJsonPath('data.country', 'CA');
+
+        $id = DB::table('withdrawal_accounts')->value('id');
+
+        $this->putJson("/v1/withdrawals/{$id}", $account + ['interac_contact' => '(416) 555-0123'])
+            ->assertOk()
+            ->assertJsonPath('data.interac_contact', '4165550123');
+    }
+
+    public function test_switching_to_interac_clears_the_old_bank_details(): void
+    {
+        $canada = Country::create(['name' => 'Canada', 'iso3' => 'CAN', 'iso2' => 'CA', 'currency' => 'CAD', 'phone_code' => '+1']);
+        Sanctum::actingAs($this->createMember('ca@example.com', $canada->id));
+
+        $this->postJson('/v1/withdrawals', [
+            'pin' => '1234',
+            'account_name' => 'Jane Doe',
+            'bank_name' => 'RBC',
+            'account_number' => '1234567',
+        ])->assertOk();
+
+        $id = DB::table('withdrawal_accounts')->value('id');
+
+        $this->putJson("/v1/withdrawals/{$id}", [
+            'pin' => '1234',
+            'account_type' => 'interac',
+            'account_name' => 'Jane Doe',
+            'interac_contact' => 'jane@example.com',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.bank_name', null)
+            ->assertJsonPath('data.account_number', null);
+    }
+
+    public function test_interac_is_only_for_canadian_accounts(): void
+    {
+        Sanctum::actingAs($this->member);
+
+        $this->postJson('/v1/withdrawals', [
+            'pin' => '1234',
+            'account_type' => 'interac',
+            'account_name' => 'Ada Obi',
+            'interac_contact' => 'ada@example.com',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['account_type']);
+    }
+
     public function test_the_migration_relabels_nigerian_and_us_local_accounts(): void
     {
         Country::create(['id' => 3, 'name' => 'United States', 'iso3' => 'USA', 'iso2' => 'US', 'currency' => 'USD', 'phone_code' => '+1']);
@@ -175,17 +236,6 @@ class GlobalWithdrawalTest extends TestCase
         $this->postJson('/v1/withdrawals/withdraw', ['amount' => 100, 'pin' => '1234'])->assertCreated();
         $this->postJson('/v1/withdrawals/withdraw', ['amount' => 100, 'pin' => '1234'])
             ->assertStatus(400)->assertJsonPath('message', 'You already have a withdrawal request in progress.');
-    }
-
-    public function test_withdrawing_needs_approved_kyc(): void
-    {
-        $this->addAccount();
-        $this->member->kyc()->update(['status' => 'pending']);
-        Sanctum::actingAs($this->member);
-
-        $this->postJson('/v1/withdrawals/withdraw', ['amount' => 100, 'pin' => '1234'])
-            ->assertStatus(400)
-            ->assertJsonPath('message', 'Please complete identity verification (KYC) before withdrawing.');
     }
 
     public function test_a_member_can_cancel_a_pending_request_and_get_the_money_back(): void

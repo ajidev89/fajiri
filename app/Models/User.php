@@ -212,16 +212,6 @@ class User extends Authenticatable
         return $this->belongsTo(Role::class, 'role_id', 'id');
     }
 
-    public function kyc(): HasOne
-    {
-        return $this->hasOne(Kyc::class, 'user_id', 'id');
-    }
-
-    public function documents(): HasMany
-    {
-        return $this->hasMany(Document::class, 'user_id', 'id');
-    }
-
     public function campaigns(): HasMany
     {
         return $this->hasMany(Campaign::class, 'added_by');

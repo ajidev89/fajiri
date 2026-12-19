@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\Kyc\Status as KycStatus;
 use App\Enums\Withdrawal\Status;
 use App\Http\Services\FirebaseNotification;
 use App\Mail\WithdrawalStatusMail;
@@ -28,8 +27,6 @@ class WithdrawalService
 {
     public function request(User $user, WithdrawalAccount $account, float $amount, ?string $note = null): WithdrawalRequest
     {
-        $this->ensureCanWithdraw($user);
-
         $request = DB::transaction(function () use ($user, $account, $amount, $note) {
             $wallet = $user->wallet()->lockForUpdate()->firstOrCreate(['user_id' => $user->id]);
 
@@ -194,20 +191,6 @@ class WithdrawalService
 
             return $request;
         });
-    }
-
-    private function ensureCanWithdraw(User $user): void
-    {
-        if (! config('withdrawals.require_kyc')) {
-            return;
-        }
-
-        $status = $user->kyc?->status;
-        $status = $status instanceof KycStatus ? $status->value : $status;
-
-        if ($status !== KycStatus::APPROVED->value) {
-            throw new RuntimeException('Please complete identity verification (KYC) before withdrawing.');
-        }
     }
 
     private function notifyMember(WithdrawalRequest $request, string $title, string $message): void

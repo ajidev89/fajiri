@@ -25,7 +25,7 @@ class MembershipUnpaidReminderMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Subscribe to your membership',
+            subject: 'Subscribe to Membership',
         );
     }
 

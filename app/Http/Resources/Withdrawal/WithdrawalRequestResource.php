@@ -38,7 +38,6 @@ class WithdrawalRequestResource extends JsonResource
                 'name' => trim(($this->user->profile->first_name ?? '').' '.($this->user->profile->last_name ?? '')) ?: null,
                 'country' => $this->user->country?->name,
                 'wallet_balance' => (float) ($this->user->wallet?->balance ?? 0),
-                'kyc_status' => $this->user->kyc?->status instanceof \BackedEnum ? $this->user->kyc->status->value : $this->user->kyc?->status,
             ]),
             'reviewed_by' => $this->when($isAdmin && $this->relationLoaded('reviewer'), fn () => $this->reviewer ? [
                 'id' => $this->reviewer->id,

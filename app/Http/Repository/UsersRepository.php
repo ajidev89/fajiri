@@ -22,6 +22,16 @@ class UsersRepository implements UsersRepositoryInterface
             ->search($search)
             ->filter($request?->only(['status', 'account_type', 'sub_account_type', 'country_id']) ?? []);
 
+        // active_plan=yes|no: members with or without an active plan, the
+        // same rule as the "Active plan" column (User::currentPlan()).
+        $activePlan = $request?->input('active_plan');
+        if (in_array($activePlan, ['yes', 'no'], true)) {
+            $hasActivePlan = fn ($q) => $q->where('user_plans.status', 'active');
+            $activePlan === 'yes'
+                ? $query->whereHas('plans', $hasActivePlan)
+                : $query->whereDoesntHave('plans', $hasActivePlan);
+        }
+
         $this->applyListQuery(
             $query,
             $request,

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Mail\ContactFormMail;
 use App\Mail\DepositSuccessMail;
-use App\Mail\Kyc\VerificationStatusMail;
 use App\Mail\MembershipUnpaidReminderMail;
 use App\Mail\Otp\OneTimePasswordMail;
 use App\Mail\SubscriptionSuccessMail;
@@ -40,7 +39,6 @@ class EmailLinksAndLogoTest extends TestCase
             'deposit success' => [fn () => new DepositSuccessMail($user(), 2500, 'NGN', 'ref_1'), 'https://app.fajiri.org/profile'],
             'unpaid reminder' => [fn () => new MembershipUnpaidReminderMail($user()), 'https://app.fajiri.org/choose-plan'],
             'otp' => [fn () => new OneTimePasswordMail('123456'), null],
-            'kyc status' => [fn () => new VerificationStatusMail('approved', $user()), null],
             'contact form' => [fn () => new ContactFormMail(['first_name' => 'Ada', 'last_name' => 'Obi', 'email' => 'a@example.com', 'subject' => 'Hi', 'message' => 'Hello', 'phone' => '0800']), null],
         ];
     }
