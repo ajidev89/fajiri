@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Enums\Faq\Type;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Faq extends Model
 {
@@ -20,8 +20,13 @@ class Faq extends Model
     protected function casts(): array
     {
         return [
-            'type' => Type::class,
             'sort_order' => 'integer',
         ];
+    }
+
+    /** type holds the FaqType's value. */
+    public function faqType(): BelongsTo
+    {
+        return $this->belongsTo(FaqType::class, 'type', 'value');
     }
 }

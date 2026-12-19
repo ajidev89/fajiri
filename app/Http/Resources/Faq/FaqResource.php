@@ -14,8 +14,8 @@ class FaqResource extends JsonResource
     {
         return [
             'id' => $this->id,
-            'type' => $this->type->value,
-            'type_label' => $this->type->label(),
+            'type' => $this->type,
+            'type_label' => $this->faqType?->label ?? str($this->type)->replace('-', ' ')->title()->toString(),
             'question' => $this->question,
             'answer' => $this->answer,
             'sort_order' => $this->sort_order,

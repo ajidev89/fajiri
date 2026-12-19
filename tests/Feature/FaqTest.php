@@ -126,6 +126,48 @@ class FaqTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_admin_can_add_a_faq_type_and_use_it(): void
+    {
+        $this->actingAs($this->admin)
+            ->postJson('/v1/admin/faqs/types', ['label' => 'Payments & Refunds'])
+            ->assertOk()
+            ->assertJsonPath('data.value', 'payments-refunds')
+            ->assertJsonPath('data.label', 'Payments & Refunds');
+
+        $this->actingAs($this->admin)
+            ->postJson('/v1/admin/faqs/types', ['label' => 'payments refunds'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['value' => 'already exists']);
+
+        $this->actingAs($this->admin)
+            ->postJson('/v1/admin/faqs/types', ['label' => '  '])
+            ->assertUnprocessable();
+
+        $this->actingAs($this->admin)
+            ->postJson('/v1/admin/faqs', [
+                'type' => 'payments-refunds',
+                'question' => 'How long do refunds take?',
+                'answer' => 'Up to 10 working days.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.type', 'payments-refunds')
+            ->assertJsonPath('data.type_label', 'Payments & Refunds');
+
+        $this->getJson('/v1/faqs/types')
+            ->assertOk()
+            ->assertJsonCount(4, 'data')
+            ->assertJsonPath('data.3.value', 'payments-refunds')
+            ->assertJsonPath('data.3.label', 'Payments & Refunds');
+
+        $this->getJson('/v1/faqs?type=payments-refunds')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.type_label', 'Payments & Refunds');
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/v1/admin/faqs/types', ['label' => 'Events'])->assertUnauthorized();
+    }
+
     public function test_guests_cannot_manage_faqs(): void
     {
         $this->postJson('/v1/admin/faqs', [

@@ -2,20 +2,19 @@
 
 namespace App\Http\Controllers\API;
 
-use App\Enums\Faq\Type;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Faq\FaqResource;
 use App\Models\Faq;
+use App\Models\FaqType;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class FaqController extends Controller
 {
     public function types()
     {
-        $types = collect(Type::cases())->map(fn (Type $type) => [
+        $types = FaqType::ordered()->get()->map(fn (FaqType $type) => [
             'value' => $type->value,
-            'label' => $type->label(),
+            'label' => $type->label,
         ])->values();
 
         return $this->handleSuccessResponse('FAQ types fetched successfully', $types);
@@ -24,10 +23,11 @@ class FaqController extends Controller
     public function index(Request $request)
     {
         $request->validate([
-            'type' => ['nullable', Rule::enum(Type::class)],
+            'type' => ['nullable', 'string', 'max:100'],
         ]);
 
         $faqs = Faq::query()
+            ->with('faqType')
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->string('type')))
             ->orderBy('sort_order')
             ->orderBy('created_at')

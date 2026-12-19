@@ -2,23 +2,23 @@
 
 namespace App\Http\Controllers\API\Admin;
 
-use App\Enums\Faq\Type;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Faq\FaqRequest;
+use App\Http\Requests\Faq\FaqTypeRequest;
 use App\Http\Resources\Faq\FaqResource;
 use App\Models\Faq;
+use App\Models\FaqType;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class AdminFaqController extends Controller
 {
     public function index(Request $request)
     {
         $request->validate([
-            'type' => ['nullable', Rule::enum(Type::class)],
+            'type' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $query = Faq::query();
+        $query = Faq::query()->with('faqType');
 
         if ($request->filled('type')) {
             $query->where('type', $request->string('type'));
@@ -49,9 +49,25 @@ class AdminFaqController extends Controller
         );
     }
 
+    /**
+     * Add a FAQ type. It goes to the end of the list.
+     */
+    public function storeType(FaqTypeRequest $request)
+    {
+        $type = FaqType::create([
+            ...$request->validated(),
+            'sort_order' => (int) FaqType::max('sort_order') + 1,
+        ]);
+
+        return $this->handleSuccessResponse('FAQ type created successfully', [
+            'value' => $type->value,
+            'label' => $type->label,
+        ]);
+    }
+
     public function store(FaqRequest $request)
     {
-        $faq = Faq::create($request->validated());
+        $faq = Faq::create($request->validated())->load('faqType');
 
         return $this->handleSuccessResponse(
             'FAQ created successfully',
@@ -62,6 +78,7 @@ class AdminFaqController extends Controller
     public function update(FaqRequest $request, Faq $faq)
     {
         $faq->update($request->validated());
+        $faq->load('faqType');
 
         return $this->handleSuccessResponse(
             'FAQ updated successfully',
